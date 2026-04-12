@@ -32,8 +32,6 @@ const bs = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     left: 0,
-    right: 0,
-    alignItems: 'center',
     paddingBottom: 4,
     zIndex: 999,
     pointerEvents: 'box-none',
