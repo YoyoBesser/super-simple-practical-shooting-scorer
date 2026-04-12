@@ -135,9 +135,7 @@ function ExportPodium({
                 </View>
               )}
             </View>
-            <View style={[ep.block, { height: blockH, backgroundColor: color }]}>
-              <Text style={ep.blockNum}>{rank}</Text>
-            </View>
+            <View style={[ep.block, { height: blockH, backgroundColor: color }]} />
           </View>
         )
       })}
