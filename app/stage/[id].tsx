@@ -112,11 +112,13 @@ function ExportView({
       <Text style={es.title}>{stage.name}</Text>
       <Text style={es.subtitle}>Leaderboard · {timestamp}</Text>
 
-      {/* ── Podium boxes — one per non-empty category ── */}
+      {/* ── Podium boxes — one per non-empty category (skip DQ) ── */}
       <View style={es.podiumRow}>
         {sections.map(({ title, data }) => {
-          const winner = data[0]
-          const runnerUp = data[1]
+          const nonDq = data.filter((sc) => !sc.dq)
+          const winner = nonDq[0]
+          const runnerUp = nonDq[1]
+          if (!winner) return null
           return (
             <View key={title} style={[es.podiumBox, { flex: 1 }]}>
               <Text style={es.podiumCat}>{title}</Text>
@@ -140,16 +142,24 @@ function ExportView({
             const pts = computePoints(item.hits)
             const seq = item.sequence ? (item.sequence as HitKey[]) : hitsToSequence(item.hits)
             return (
-              <View key={item.id} style={es.row}>
+              <View key={item.id} style={[es.row, item.dq && es.rowDq]}>
                 <Text style={es.rowRank}>#{index + 1}</Text>
                 <View style={es.rowBody}>
                   <Text style={es.rowName}>{item.shooterName}</Text>
-                  {seq.length > 0 && <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} />}
-                  <Text style={es.rowDetail}>
-                    {item.time.toFixed(2)}s · {pts}pts · A{item.hits.A} C{item.hits.C} D{item.hits.D} M{item.hits.NSM}
-                  </Text>
+                  {!item.dq && seq.length > 0 && <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} />}
+                  {item.dq ? (
+                    <Text style={es.rowDqDetail}>Disqualified</Text>
+                  ) : (
+                    <Text style={es.rowDetail}>
+                      {item.time.toFixed(2)}s · {pts}pts · A{item.hits.A} C{item.hits.C} D{item.hits.D} M{item.hits.NSM}
+                    </Text>
+                  )}
                 </View>
-                <Text style={es.rowHf}>{scoreHf.toFixed(2)}</Text>
+                {item.dq ? (
+                  <Text style={es.rowDqBadge}>DQ 🍕</Text>
+                ) : (
+                  <Text style={es.rowHf}>{scoreHf.toFixed(2)}</Text>
+                )}
               </View>
             )
           })}
@@ -174,6 +184,7 @@ export default function StageScreen() {
   const [sequence, setSequence] = useState<HitKey[]>([])
   const [category, setCategory] = useState<Category>('Production')
   const [editingScoreId, setEditingScoreId] = useState<string | null>(null)
+  const [dqConfirmName, setDqConfirmName] = useState<string | null>(null)
   const timeRef = useRef<TextInput>(null)
   const exportRef = useRef<View>(null)
 
@@ -221,9 +232,27 @@ export default function StageScreen() {
   function loadForEdit(item: ShooterScore) {
     setEditingScoreId(item.id)
     setShooterName(item.shooterName)
-    setTime(String(item.time))
-    setSequence(item.sequence ? (item.sequence as HitKey[]) : hitsToSequence(item.hits))
+    setTime(item.dq ? '' : String(item.time))
+    setSequence(item.dq ? [] : (item.sequence ? (item.sequence as HitKey[]) : hitsToSequence(item.hits)))
     setCategory(item.category ?? 'Production')
+  }
+
+  function handleDqPress() {
+    const name = shooterName.trim()
+    if (!name) return
+    setDqConfirmName(name)
+  }
+
+  function handleDqConfirm() {
+    const name = dqConfirmName!
+    const zeroHits: Hits = { A: 0, C: 0, D: 0, NSM: 0 }
+    if (editingScoreId) {
+      updateScore(id, editingScoreId, { shooterName: name, time: 0, hits: zeroHits, sequence: [], category, dq: true })
+    } else {
+      addScore(id, { shooterName: name, time: 0, hits: zeroHits, sequence: [], category, dq: true })
+    }
+    setDqConfirmName(null)
+    resetForm()
   }
 
   function handleSave() {
@@ -276,10 +305,17 @@ export default function StageScreen() {
     sequence.length === totalExpected ? '#2ecc71' :
     sequence.length > totalExpected ? '#e63946' : '#888'
 
+  const editingScore = editingScoreId ? stage.scores.find((sc) => sc.id === editingScoreId) : null
+  const isEditingDq = editingScore?.dq === true
+
   const sections = CATEGORIES.flatMap((cat) => {
     const catScores = stage.scores
       .filter((sc) => (sc.category ?? 'Production') === cat)
-      .sort((a, b) => computeHitFactor(b.hits, b.time) - computeHitFactor(a.hits, a.time))
+      .sort((a, b) => {
+        if (a.dq && !b.dq) return 1
+        if (!a.dq && b.dq) return -1
+        return computeHitFactor(b.hits, b.time) - computeHitFactor(a.hits, a.time)
+      })
     return catScores.length > 0 ? [{ title: cat, data: catScores }] : []
   })
 
@@ -417,8 +453,23 @@ export default function StageScreen() {
               <Text style={s.deleteBtnText}>Delete</Text>
             </Pressable>
           )}
-          <Pressable style={[s.saveBtn, !canSave && s.saveBtnDisabled, editingScoreId ? { flex: 1 } : {}]} onPress={handleSave} disabled={!canSave}>
-            <Text style={s.saveBtnText}>{editingScoreId ? 'Update Score' : 'Save Score'}</Text>
+          {!isEditingDq && (
+            <Pressable
+              style={[s.dqBtn, !shooterName.trim() && s.dqBtnDisabled]}
+              onPress={handleDqPress}
+              disabled={!shooterName.trim()}
+            >
+              <Text style={s.dqBtnText}>DQ</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={[s.saveBtn, !canSave && s.saveBtnDisabled, editingScoreId ? { flex: 1 } : {}]}
+            onPress={handleSave}
+            disabled={!canSave}
+          >
+            <Text style={s.saveBtnText}>
+              {editingScoreId ? (isEditingDq ? 'Remove DQ' : 'Update Score') : 'Save Score'}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -448,20 +499,30 @@ export default function StageScreen() {
                     return (
                       <Pressable
                         key={item.id}
-                        style={[s.scoreRow, editingScoreId === item.id && s.scoreRowEditing]}
+                        style={[
+                          s.scoreRow,
+                          editingScoreId === item.id && s.scoreRowEditing,
+                          item.dq && s.scoreRowDq,
+                        ]}
                         onPress={() => loadForEdit(item)}
                       >
                         <Text style={s.rank}>#{index + 1}</Text>
                         <View style={{ flex: 1 }}>
                           <Text style={s.scoreName}>{item.shooterName}</Text>
-                          <Text style={s.scoreDetail}>
-                            {item.time.toFixed(2)}s · {pts}pts
-                          </Text>
-                          <Text style={s.scoreDetail}>
-                            A{item.hits.A} C{item.hits.C} D{item.hits.D} M{item.hits.NSM}
-                          </Text>
+                          {item.dq ? (
+                            <Text style={s.scoreDetail}>Disqualified</Text>
+                          ) : (
+                            <>
+                              <Text style={s.scoreDetail}>{item.time.toFixed(2)}s · {pts}pts</Text>
+                              <Text style={s.scoreDetail}>A{item.hits.A} C{item.hits.C} D{item.hits.D} M{item.hits.NSM}</Text>
+                            </>
+                          )}
                         </View>
-                        <Text style={s.hfValue}>{scoreHf.toFixed(2)}</Text>
+                        {item.dq ? (
+                          <Text style={s.dqBadge}>DQ 🍕</Text>
+                        ) : (
+                          <Text style={s.hfValue}>{scoreHf.toFixed(2)}</Text>
+                        )}
                       </Pressable>
                     )
                   })}
@@ -485,6 +546,26 @@ export default function StageScreen() {
             sections={sections}
             timestamp={jerusalemTimestamp()}
           />
+        </View>
+      )}
+
+      {/* DQ confirmation overlay */}
+      {dqConfirmName !== null && (
+        <View style={s.dqOverlay}>
+          <View style={s.dqDialog}>
+            <Text style={s.dqDialogTitle}>Disqualify shooter?</Text>
+            <Text style={s.dqDialogMsg}>
+              Are you sure you want to disqualify {dqConfirmName}?
+            </Text>
+            <View style={s.dqDialogBtns}>
+              <Pressable style={s.dqDialogNo} onPress={() => setDqConfirmName(null)}>
+                <Text style={s.dqDialogNoText}>No</Text>
+              </Pressable>
+              <Pressable style={s.dqDialogYes} onPress={handleDqConfirm}>
+                <Text style={s.dqDialogYesText}>Yes, DQ</Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       )}
 
@@ -604,6 +685,55 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   deleteBtnText: { color: '#e63946', fontSize: 16, fontWeight: '600' },
+  dqBtn: {
+    backgroundColor: '#2d1a3a',
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#8e44ad',
+  },
+  dqBtnDisabled: { opacity: 0.35 },
+  dqBtnText: { color: '#8e44ad', fontSize: 16, fontWeight: '700' },
+
+  // DQ confirmation overlay
+  dqOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  dqDialog: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 14,
+    padding: 24,
+    width: '85%',
+    maxWidth: 340,
+    borderWidth: 1,
+    borderColor: '#8e44ad',
+  },
+  dqDialogTitle: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 10 },
+  dqDialogMsg: { color: '#ccc', fontSize: 15, lineHeight: 22, marginBottom: 20 },
+  dqDialogBtns: { flexDirection: 'row', gap: 10 },
+  dqDialogNo: {
+    flex: 1,
+    backgroundColor: '#3a3a3a',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  dqDialogNoText: { color: '#aaa', fontSize: 15, fontWeight: '600' },
+  dqDialogYes: {
+    flex: 1,
+    backgroundColor: '#8e44ad',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  dqDialogYesText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
   results: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
   resultsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
@@ -638,10 +768,12 @@ const s = StyleSheet.create({
     marginBottom: 6,
   },
   scoreRowEditing: { borderWidth: 1, borderColor: '#e63946' },
+  scoreRowDq: { borderWidth: 1, borderColor: '#8e44ad' },
   rank: { color: '#555', fontSize: 13, width: 22 },
   scoreName: { color: '#fff', fontSize: 15, fontWeight: '600' },
   scoreDetail: { color: '#888', fontSize: 11, marginTop: 2 },
   hfValue: { color: '#e63946', fontSize: 20, fontWeight: '700' },
+  dqBadge: { color: '#8e44ad', fontSize: 16, fontWeight: '700' },
   listHint: { color: '#444', fontSize: 11, textAlign: 'center', marginTop: 4, marginBottom: 8 },
 
   backBtn: { paddingHorizontal: 8, paddingVertical: 4 },
@@ -703,6 +835,9 @@ const es = StyleSheet.create({
   rowName: { color: '#fff', fontSize: 15, fontWeight: '700', marginBottom: 4 },
   rowDetail: { color: '#888', fontSize: 11, marginTop: 3 },
   rowHf: { color: '#e63946', fontSize: 22, fontWeight: '800' },
+  rowDq: { borderWidth: 1.5, borderColor: '#8e44ad' },
+  rowDqBadge: { color: '#8e44ad', fontSize: 18, fontWeight: '800' },
+  rowDqDetail: { color: '#8e44ad', fontSize: 11, marginTop: 3 },
   tickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tickerGroup: {
     flexDirection: 'row',
