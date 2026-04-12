@@ -96,6 +96,55 @@ function ExportTicker({ stage, sequence, grouped }: { stage: Stage; sequence: Hi
   )
 }
 
+// ── Export podium (classic 2-1-3 layout with medal colors) ───────────────────
+const MEDALS = [
+  { rank: 1, color: '#F4C130', blockH: 54 }, // gold — center, tallest
+  { rank: 2, color: '#A8B4BE', blockH: 38 }, // silver — left
+  { rank: 3, color: '#C17F3C', blockH: 24 }, // bronze — right
+]
+// Classic podium display order: silver(left) → gold(center) → bronze(right)
+const PODIUM_ORDER = [1, 0, 2] // indices into MEDALS
+
+function ExportPodium({
+  stage,
+  scores,
+  hasTargets,
+}: {
+  stage: Stage
+  scores: ShooterScore[]
+  hasTargets: boolean
+}) {
+  return (
+    <View style={ep.stage}>
+      {PODIUM_ORDER.map((mi) => {
+        const { rank, color, blockH } = MEDALS[mi]
+        const score = scores[mi]
+        if (!score) return <View key={rank} style={ep.col} />
+        const seq = score.sequence ? (score.sequence as HitKey[]) : hitsToSequence(score.hits)
+        return (
+          <View key={rank} style={ep.col}>
+            <View style={[ep.card, { borderColor: color }]}>
+              <Text style={[ep.medal]}>{rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉'}</Text>
+              <Text style={ep.name} numberOfLines={2}>{score.shooterName}</Text>
+              <Text style={[ep.hf, { color }]}>
+                {computeHitFactor(score.hits, score.time).toFixed(2)}
+              </Text>
+              {seq.length > 0 && (
+                <View style={[ep.tickerWrap, { backgroundColor: color + '28' }]}>
+                  <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} />
+                </View>
+              )}
+            </View>
+            <View style={[ep.block, { height: blockH, backgroundColor: color }]}>
+              <Text style={ep.blockNum}>{rank}</Text>
+            </View>
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
 // ── Export view (rendered off-screen, captured as PNG) ────────────────────────
 function ExportView({
   stage,
@@ -112,27 +161,17 @@ function ExportView({
       <Text style={es.title}>{stage.name}</Text>
       <Text style={es.subtitle}>Leaderboard · {timestamp}</Text>
 
-      {/* ── Podium boxes — one per non-empty category (skip DQ) ── */}
-      <View style={es.podiumRow}>
-        {sections.map(({ title, data }) => {
-          const nonDq = data.filter((sc) => !sc.dq)
-          const winner = nonDq[0]
-          const runnerUp = nonDq[1]
-          if (!winner) return null
-          return (
-            <View key={title} style={[es.podiumBox, { flex: 1 }]}>
-              <Text style={es.podiumCat}>{title}</Text>
-              <Text style={es.podiumWinner} numberOfLines={2}>{winner.shooterName}</Text>
-              <Text style={es.podiumWinnerHf}>{computeHitFactor(winner.hits, winner.time).toFixed(2)}</Text>
-              {runnerUp && (
-                <Text style={es.podiumRunnerUp} numberOfLines={1}>
-                  2. {runnerUp.shooterName}
-                </Text>
-              )}
-            </View>
-          )
-        })}
-      </View>
+      {/* ── Podium — one per category ── */}
+      {sections.map(({ title, data }) => {
+        const nonDq = data.filter((sc) => !sc.dq)
+        if (nonDq.length === 0) return null
+        return (
+          <View key={`pod-${title}`} style={es.podiumSection}>
+            <Text style={es.podiumCatLabel}>{title}</Text>
+            <ExportPodium stage={stage} scores={nonDq} hasTargets={hasTargets} />
+          </View>
+        )
+      })}
 
       {sections.map(({ title, data }) => (
         <View key={title} style={es.section}>
@@ -790,24 +829,15 @@ const es = StyleSheet.create({
   title: { color: '#fff', fontSize: 24, fontWeight: '800', marginBottom: 4 },
   subtitle: { color: '#555', fontSize: 12, marginBottom: 20 },
 
-  podiumRow: { flexDirection: 'row', gap: 10, marginBottom: 28 },
-  podiumBox: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 10,
-    padding: 14,
-    justifyContent: 'center',
-  },
-  podiumCat: {
+  podiumSection: { marginBottom: 24 },
+  podiumCatLabel: {
     color: '#e63946',
     fontSize: 10,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1.5,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  podiumWinner: { color: '#fff', fontSize: 22, fontWeight: '800', lineHeight: 26, marginBottom: 2 },
-  podiumWinnerHf: { color: '#e63946', fontSize: 28, fontWeight: '900', marginBottom: 8 },
-  podiumRunnerUp: { color: '#666', fontSize: 13, fontWeight: '600' },
 
   section: { marginBottom: 20 },
   catHeader: {
@@ -838,7 +868,7 @@ const es = StyleSheet.create({
   rowDq: { borderWidth: 1.5, borderColor: '#8e44ad' },
   rowDqBadge: { color: '#8e44ad', fontSize: 18, fontWeight: '800' },
   rowDqDetail: { color: '#8e44ad', fontSize: 11, marginTop: 3 },
-  tickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  tickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   tickerGroup: {
     flexDirection: 'row',
     gap: 2,
@@ -849,4 +879,49 @@ const es = StyleSheet.create({
   },
   tickerLetter: { fontSize: 13, fontWeight: '800', lineHeight: 17 },
   tickerPlaceholder: { color: '#444', fontSize: 13, lineHeight: 17 },
+})
+
+// ── Podium component styles ───────────────────────────────────────────────────
+const ep = StyleSheet.create({
+  // Row of 3 columns, bottom-aligned so podium blocks create stepped effect
+  stage: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'flex-end',
+  },
+  col: {
+    flex: 1,
+    alignItems: 'stretch',
+  },
+  card: {
+    backgroundColor: '#222',
+    borderWidth: 1.5,
+    borderRadius: 8,
+    padding: 10,
+    alignItems: 'center',
+    gap: 4,
+  },
+  medal: { fontSize: 22 },
+  name: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 17,
+  },
+  hf: { fontSize: 20, fontWeight: '900' },
+  tickerWrap: {
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  block: {
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  blockNum: { color: '#fff', fontSize: 22, fontWeight: '900' },
 })
