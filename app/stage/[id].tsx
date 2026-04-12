@@ -211,7 +211,7 @@ export default function StageScreen() {
     setEditingScoreId(item.id)
     setShooterName(item.shooterName)
     setTime(String(item.time))
-    setSequence(hitsToSequence(item.hits))
+    setSequence(item.sequence ? (item.sequence as HitKey[]) : hitsToSequence(item.hits))
     setCategory(item.category ?? 'Production')
   }
 
@@ -221,9 +221,9 @@ export default function StageScreen() {
     if (!name || isNaN(t) || t <= 0) return
     const hits = sequenceToHits(sequence)
     if (editingScoreId) {
-      updateScore(id, editingScoreId, { shooterName: name, time: t, hits, category })
+      updateScore(id, editingScoreId, { shooterName: name, time: t, hits, sequence, category })
     } else {
-      addScore(id, { shooterName: name, time: t, hits, category })
+      addScore(id, { shooterName: name, time: t, hits, sequence, category })
     }
     resetForm()
   }

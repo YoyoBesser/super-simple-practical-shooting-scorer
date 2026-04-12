@@ -13,6 +13,7 @@ export type ShooterScore = {
   shooterName: string
   time: number
   hits: Hits
+  sequence?: string[]  // ordered hit keys as entered; derives hits when present
   category?: Category
 }
 
