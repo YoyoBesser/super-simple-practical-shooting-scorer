@@ -106,7 +106,7 @@ export default function HomeScreen() {
               <Text style={s.userName} numberOfLines={1}>{googleUser.name}</Text>
               {lastSyncTime ? (
                 <Text style={s.syncTime}>
-                  Last sync: {new Date(lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  Last sync: {new Date(lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </Text>
               ) : (
                 <Text style={s.syncTime}>Not yet synced</Text>
