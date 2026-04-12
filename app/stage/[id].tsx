@@ -401,6 +401,11 @@ export default function StageScreen() {
               <Text style={s.cancelBtnText}>Cancel</Text>
             </Pressable>
           )}
+          {editingScoreId && (
+            <Pressable style={s.deleteBtn} onPress={() => { deleteScore(id, editingScoreId); resetForm() }}>
+              <Text style={s.deleteBtnText}>Delete</Text>
+            </Pressable>
+          )}
           <Pressable style={[s.saveBtn, !canSave && s.saveBtnDisabled, editingScoreId ? { flex: 1 } : {}]} onPress={handleSave} disabled={!canSave}>
             <Text style={s.saveBtnText}>{editingScoreId ? 'Update Score' : 'Save Score'}</Text>
           </Pressable>
@@ -434,7 +439,6 @@ export default function StageScreen() {
                         key={item.id}
                         style={[s.scoreRow, editingScoreId === item.id && s.scoreRowEditing]}
                         onPress={() => loadForEdit(item)}
-                        onLongPress={() => deleteScore(id, item.id)}
                       >
                         <Text style={s.rank}>#{index + 1}</Text>
                         <View style={{ flex: 1 }}>
@@ -450,7 +454,7 @@ export default function StageScreen() {
                       </Pressable>
                     )
                   })}
-                  <Text style={s.listHint}>Tap · Long-press del</Text>
+                  <Text style={s.listHint}>Tap to edit</Text>
                 </ScrollView>
               </View>
             ))}
@@ -580,6 +584,15 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelBtnText: { color: '#aaa', fontSize: 16, fontWeight: '600' },
+  deleteBtn: {
+    backgroundColor: '#3a1a1a',
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteBtnText: { color: '#e63946', fontSize: 16, fontWeight: '600' },
 
   results: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
   resultsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
