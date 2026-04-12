@@ -1,7 +1,49 @@
-import { useEffect } from 'react'
-import { Platform } from 'react-native'
+import { useEffect, useCallback } from 'react'
+import { Platform, View, Pressable, Text, StyleSheet } from 'react-native'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
+
+function rand() {
+  return Math.random().toString(36).slice(2, 8)
+}
+
+function CacheBuster() {
+  if (Platform.OS !== 'web') return null
+
+  const bust = useCallback(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.set(rand(), rand())
+    url.searchParams.set(rand(), rand())
+    url.searchParams.set(rand(), rand())
+    window.location.href = url.toString()
+  }, [])
+
+  return (
+    <View style={bs.wrap} pointerEvents="box-none">
+      <Pressable style={bs.btn} onPress={bust}>
+        <Text style={bs.txt}>↺ reload</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+const bs = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingBottom: 4,
+    zIndex: 999,
+    pointerEvents: 'box-none',
+  } as any,
+  btn: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  txt: { color: '#333', fontSize: 11 },
+})
 
 export default function RootLayout() {
   useEffect(() => {
@@ -45,6 +87,7 @@ export default function RootLayout() {
         <Stack.Screen name="stage/new" options={{ title: 'New Stage' }} />
         <Stack.Screen name="stage/[id]" options={{ title: 'Score Entry' }} />
       </Stack>
+      <CacheBuster />
     </>
   )
 }
