@@ -53,12 +53,15 @@ function jerusalemTimestamp(): string {
 }
 
 // ── Export ticker (used inside ExportView) ────────────────────────────────────
-function ExportTicker({ stage, sequence, grouped }: { stage: Stage; sequence: HitKey[]; grouped: boolean }) {
-  if (!grouped) {
+function ExportTicker({ stage, sequence, grouped, compact = false }: {
+  stage: Stage; sequence: HitKey[]; grouped: boolean; compact?: boolean
+}) {
+  // compact mode: flat single row, no wrap, tiny text — used in podium where space is tight
+  if (compact || !grouped) {
     return (
-      <View style={es.tickerRow}>
+      <View style={[es.tickerRow, compact && es.tickerRowCompact]}>
         {sequence.map((key, i) => (
-          <Text key={i} style={[es.tickerLetter, { color: HIT_COLOR[key] }]}>
+          <Text key={i} style={[es.tickerLetter, compact && es.tickerLetterCompact, { color: HIT_COLOR[key] }]}>
             {key === 'NSM' ? 'M' : key}
           </Text>
         ))}
@@ -131,7 +134,7 @@ function ExportPodium({
               </Text>
               {seq.length > 0 && (
                 <View style={[ep.tickerWrap, { backgroundColor: color + '28' }]}>
-                  <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} />
+                  <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} compact />
                 </View>
               )}
             </View>
@@ -867,6 +870,8 @@ const es = StyleSheet.create({
   rowDqBadge: { color: '#8e44ad', fontSize: 18, fontWeight: '800' },
   rowDqDetail: { color: '#8e44ad', fontSize: 11, marginTop: 3 },
   tickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  tickerRowCompact: { flexWrap: 'nowrap', gap: 1, overflow: 'hidden' },
+  tickerLetterCompact: { fontSize: 8, lineHeight: 10 },
   tickerGroup: {
     flexDirection: 'row',
     gap: 2,
