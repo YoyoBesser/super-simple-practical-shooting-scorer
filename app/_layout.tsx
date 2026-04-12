@@ -42,7 +42,7 @@ const bs = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 4,
   },
-  txt: { color: '#333', fontSize: 11 },
+  txt: { color: '#555', fontSize: 11 },
 })
 
 export default function RootLayout() {
