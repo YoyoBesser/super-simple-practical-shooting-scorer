@@ -16,6 +16,7 @@ export type ShooterScore = {
   sequence?: string[]  // ordered hit keys as entered; derives hits when present
   category?: Category
   dq?: boolean
+  lastEdit?: number    // UTC ms; set on add/update — used for per-score merge conflict resolution
 }
 
 export type Stage = {

@@ -38,9 +38,10 @@ function uuid(): string {
 
 /**
  * Merge two lists of stages. Stages from both sources are unioned by ID.
- * For matching stages, the one with the newer lastEdit wins for metadata and
- * score conflicts; unique scores from the older side are still added.
- * This lets multiple scorers work simultaneously and sync without losing data.
+ * Stage metadata conflict: newer stage.lastEdit wins (covers stage config changes).
+ * Score conflict: each score is compared individually by score.lastEdit so that
+ * a recent edit on one device is never overwritten by an older version on another.
+ * Unique scores from either side are always kept.
  */
 function mergeStages(local: Stage[], cloud: Stage[]): Stage[] {
   const merged = new Map<string, Stage>(local.map((s) => [s.id, s]))
@@ -49,14 +50,20 @@ function mergeStages(local: Stage[], cloud: Stage[]): Stage[] {
     if (!localStage) {
       merged.set(cloudStage.id, cloudStage)
     } else {
-      // Newer stage wins; its scores take priority for same-ID conflicts
-      const winner = (cloudStage.lastEdit ?? 0) > (localStage.lastEdit ?? 0) ? cloudStage : localStage
-      const loser  = winner === localStage ? cloudStage : localStage
-      const scoreMap = new Map(winner.scores.map((sc) => [sc.id, sc]))
-      for (const sc of loser.scores) {
-        if (!scoreMap.has(sc.id)) scoreMap.set(sc.id, sc)
+      // Stage metadata: newer stage.lastEdit wins
+      const baseStage = (cloudStage.lastEdit ?? 0) > (localStage.lastEdit ?? 0) ? cloudStage : localStage
+      // Scores: start with local, then for each cloud score prefer whichever was edited more recently
+      const scoreMap = new Map(localStage.scores.map((sc) => [sc.id, sc]))
+      for (const cloudSc of cloudStage.scores) {
+        const localSc = scoreMap.get(cloudSc.id)
+        if (!localSc) {
+          scoreMap.set(cloudSc.id, cloudSc)
+        } else if ((cloudSc.lastEdit ?? 0) > (localSc.lastEdit ?? 0)) {
+          scoreMap.set(cloudSc.id, cloudSc)
+        }
+        // else keep local (same id, local is newer or equal)
       }
-      merged.set(cloudStage.id, { ...winner, scores: Array.from(scoreMap.values()) })
+      merged.set(cloudStage.id, { ...baseStage, scores: Array.from(scoreMap.values()) })
     }
   }
   return Array.from(merged.values())
@@ -91,7 +98,7 @@ export const useStore = create<State>()(
         set((s) => ({
           stages: s.stages.map((st) =>
             st.id === stageId
-              ? { ...st, lastEdit: Date.now(), scores: [...st.scores, { ...score, id: uuid() }] }
+              ? { ...st, lastEdit: Date.now(), scores: [...st.scores, { ...score, id: uuid(), lastEdit: Date.now() }] }
               : st
           ),
         })),
@@ -113,7 +120,7 @@ export const useStore = create<State>()(
                   ...st,
                   lastEdit: Date.now(),
                   scores: st.scores.map((sc) =>
-                    sc.id === scoreId ? { ...score, id: scoreId } : sc
+                    sc.id === scoreId ? { ...score, id: scoreId, lastEdit: Date.now() } : sc
                   ),
                 }
               : st
