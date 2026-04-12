@@ -63,12 +63,30 @@ export default function HomeScreen() {
     await logoutGoogle()
   }, [logoutGoogle])
 
+  const handleExportJson = useCallback(() => {
+    if (typeof window === 'undefined') return
+    const json = JSON.stringify({ stages }, null, 2)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const date = new Date().toISOString().slice(0, 10)
+    a.href = url
+    a.download = `scorer-backup-${date}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [stages])
+
   const isSyncing = syncStatus === 'syncing'
 
   return (
     <View style={s.container}>
       {/* Sync bar */}
       <View style={s.syncBar}>
+        {Platform.OS === 'web' && stages.length > 0 && (
+          <Pressable style={s.exportBtn} onPress={handleExportJson}>
+            <Text style={s.exportBtnText}>Export JSON</Text>
+          </Pressable>
+        )}
         {!googleUser ? (
           Platform.OS === 'web' && GOOGLE_CLIENT_ID ? (
             <Pressable style={s.signInBtn} onPress={handleSignIn}>
@@ -190,7 +208,19 @@ const s = StyleSheet.create({
     borderBottomColor: '#333',
     paddingHorizontal: 14,
     paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
+  exportBtn: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#444',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  exportBtnText: { color: '#aaa', fontSize: 13 },
   signInBtn: {
     alignSelf: 'flex-start',
     backgroundColor: '#2a2a2a',
