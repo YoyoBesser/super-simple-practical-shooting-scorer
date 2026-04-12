@@ -50,6 +50,7 @@ jobs:
           EXPO_PUBLIC_COMMIT_HASH: ${{ needs.version.outputs.hash }}
           EXPO_PUBLIC_BUILD_TIME: ${{ needs.version.outputs.time }}
           EXPO_BASE_URL: /${{ github.event.repository.name }}/
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
         run: npx expo export --platform web
 
       - uses: actions/configure-pages@v4

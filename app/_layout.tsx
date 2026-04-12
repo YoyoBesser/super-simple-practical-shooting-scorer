@@ -19,6 +19,15 @@ export default function RootLayout() {
     // Prevent pinch-zoom on iOS WebKit via gesture events
     const preventZoom = (e: Event) => e.preventDefault()
     document.addEventListener('gesturestart', preventZoom)
+    // Load Google Identity Services script for cloud sync
+    if (!document.getElementById('gsi-script')) {
+      const script = document.createElement('script')
+      script.id = 'gsi-script'
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.defer = true
+      document.head.appendChild(script)
+    }
     return () => document.removeEventListener('gesturestart', preventZoom)
   }, [])
 

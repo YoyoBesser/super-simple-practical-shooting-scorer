@@ -1,18 +1,126 @@
-import { useState } from 'react'
-import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native'
+import { useState, useEffect, useCallback } from 'react'
+import { View, Text, FlatList, Pressable, StyleSheet, Platform, Image, ActivityIndicator } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useStore } from '../store/useStore'
 import type { Stage } from '../store/types'
 import { COMMIT_HASH, BUILD_TIME } from '../constants/version'
+import { initTokenClient, requestAccessToken } from '../utils/googleAuth'
+
+const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? ''
 
 export default function HomeScreen() {
   const router = useRouter()
   const stages = useStore((s) => s.stages)
   const deleteStage = useStore((s) => s.deleteStage)
+  const googleUser = useStore((s) => s.googleUser)
+  const syncStatus = useStore((s) => s.syncStatus)
+  const syncError = useStore((s) => s.syncError)
+  const lastSyncTime = useStore((s) => s.lastSyncTime)
+  const loginWithGoogle = useStore((s) => s.loginWithGoogle)
+  const logoutGoogle = useStore((s) => s.logoutGoogle)
+  const syncToCloud = useStore((s) => s.syncToCloud)
+  const syncFromCloud = useStore((s) => s.syncFromCloud)
+
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [showSyncMenu, setShowSyncMenu] = useState(false)
+
+  // Initialize GIS token client once the script is loaded (web only)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !GOOGLE_CLIENT_ID) return
+
+    const init = () => {
+      if (typeof window !== 'undefined' && window.google) {
+        initTokenClient(
+          GOOGLE_CLIENT_ID,
+          (token) => { loginWithGoogle(token) },
+          (err) => { console.warn('Google auth error:', err) },
+        )
+      }
+    }
+
+    // Script may already be loaded
+    if (typeof window !== 'undefined' && window.google) {
+      init()
+    } else {
+      const script = document.getElementById('gsi-script')
+      script?.addEventListener('load', init)
+      return () => script?.removeEventListener('load', init)
+    }
+  }, [loginWithGoogle])
+
+  const handleSignIn = useCallback(() => {
+    requestAccessToken()
+  }, [])
+
+  const handleSync = useCallback(async () => {
+    setShowSyncMenu(false)
+    await syncFromCloud()
+    await syncToCloud()
+  }, [syncFromCloud, syncToCloud])
+
+  const handleLogout = useCallback(async () => {
+    setShowSyncMenu(false)
+    await logoutGoogle()
+  }, [logoutGoogle])
+
+  const isSyncing = syncStatus === 'syncing'
 
   return (
     <View style={s.container}>
+      {/* Sync bar */}
+      <View style={s.syncBar}>
+        {!googleUser ? (
+          Platform.OS === 'web' && GOOGLE_CLIENT_ID ? (
+            <Pressable style={s.signInBtn} onPress={handleSignIn}>
+              <Text style={s.signInText}>Sign in with Google to sync</Text>
+            </Pressable>
+          ) : null
+        ) : (
+          <Pressable style={s.userRow} onPress={() => setShowSyncMenu((v) => !v)}>
+            {googleUser.picture ? (
+              <Image source={{ uri: googleUser.picture }} style={s.avatar} />
+            ) : (
+              <View style={s.avatarPlaceholder}>
+                <Text style={s.avatarInitial}>{googleUser.name[0]}</Text>
+              </View>
+            )}
+            <View style={s.userInfo}>
+              <Text style={s.userName} numberOfLines={1}>{googleUser.name}</Text>
+              {lastSyncTime ? (
+                <Text style={s.syncTime}>
+                  Last sync: {new Date(lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              ) : (
+                <Text style={s.syncTime}>Not yet synced</Text>
+              )}
+            </View>
+            {isSyncing ? (
+              <ActivityIndicator color="#e63946" size="small" />
+            ) : (
+              <Text style={s.syncChevron}>{showSyncMenu ? '▲' : '▼'}</Text>
+            )}
+          </Pressable>
+        )}
+      </View>
+
+      {/* Sync dropdown menu */}
+      {showSyncMenu && googleUser && (
+        <View style={s.syncMenu}>
+          <Pressable style={s.syncMenuItem} onPress={handleSync} disabled={isSyncing}>
+            <Text style={s.syncMenuText}>Sync now</Text>
+          </Pressable>
+          <Pressable style={s.syncMenuItem} onPress={handleLogout}>
+            <Text style={[s.syncMenuText, s.syncMenuLogout]}>Sign out</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {syncStatus === 'error' && syncError && (
+        <View style={s.errorBanner}>
+          <Text style={s.errorText} numberOfLines={2}>Sync error: {syncError}</Text>
+        </View>
+      )}
+
       <FlatList
         data={stages}
         keyExtractor={(item) => item.id}
@@ -74,6 +182,62 @@ const s = StyleSheet.create({
   list: { padding: 16, gap: 10 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   empty: { color: '#666', fontSize: 18, textAlign: 'center', lineHeight: 30 },
+
+  // Sync bar
+  syncBar: {
+    backgroundColor: '#222',
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  signInBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#2a2a2a',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#444',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  signInText: { color: '#aaa', fontSize: 14 },
+  userRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatar: { width: 32, height: 32, borderRadius: 16 },
+  avatarPlaceholder: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: '#444',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  avatarInitial: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  userInfo: { flex: 1 },
+  userName: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  syncTime: { color: '#666', fontSize: 11, marginTop: 1 },
+  syncChevron: { color: '#555', fontSize: 12 },
+
+  // Sync dropdown
+  syncMenu: {
+    backgroundColor: '#2a2a2a',
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+    paddingVertical: 4,
+  },
+  syncMenuItem: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  syncMenuText: { color: '#fff', fontSize: 15 },
+  syncMenuLogout: { color: '#e63946' },
+
+  errorBanner: {
+    backgroundColor: '#3a1a1a',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  errorText: { color: '#e63946', fontSize: 12 },
 
   row: {
     backgroundColor: '#2a2a2a',
