@@ -52,6 +52,24 @@ export default function HomeScreen() {
     requestAccessToken()
   }, [])
 
+  // Auto-sync every 10–100 s while page is open and focused
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !googleUser) return
+    let timer: ReturnType<typeof setTimeout>
+    function scheduleNext() {
+      const delay = (10 + Math.random() * 90) * 1000
+      timer = setTimeout(async () => {
+        if (document.visibilityState === 'visible') {
+          await syncFromCloud()
+          await syncToCloud()
+        }
+        scheduleNext()
+      }, delay)
+    }
+    scheduleNext()
+    return () => clearTimeout(timer)
+  }, [googleUser, syncFromCloud, syncToCloud])
+
   const handleSync = useCallback(async () => {
     setShowSyncMenu(false)
     await syncFromCloud()
