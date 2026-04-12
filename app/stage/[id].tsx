@@ -53,7 +53,18 @@ function jerusalemTimestamp(): string {
 }
 
 // ── Export ticker (used inside ExportView) ────────────────────────────────────
-function ExportTicker({ stage, sequence }: { stage: Stage; sequence: HitKey[] }) {
+function ExportTicker({ stage, sequence, grouped }: { stage: Stage; sequence: HitKey[]; grouped: boolean }) {
+  if (!grouped) {
+    return (
+      <View style={es.tickerRow}>
+        {sequence.map((key, i) => (
+          <Text key={i} style={[es.tickerLetter, { color: HIT_COLOR[key] }]}>
+            {key === 'NSM' ? 'M' : key}
+          </Text>
+        ))}
+      </View>
+    )
+  }
   const groups: HitKey[][] = []
   let offset = 0
   for (let i = 0; i < stage.numTargets; i++) {
@@ -127,13 +138,13 @@ function ExportView({
           {data.map((item, index) => {
             const scoreHf = computeHitFactor(item.hits, item.time)
             const pts = computePoints(item.hits)
-            const seq = hitsToSequence(item.hits)
+            const seq = item.sequence ? (item.sequence as HitKey[]) : hitsToSequence(item.hits)
             return (
               <View key={item.id} style={es.row}>
                 <Text style={es.rowRank}>#{index + 1}</Text>
                 <View style={es.rowBody}>
                   <Text style={es.rowName}>{item.shooterName}</Text>
-                  {hasTargets && <ExportTicker stage={stage} sequence={seq} />}
+                  {seq.length > 0 && <ExportTicker stage={stage} sequence={seq} grouped={hasTargets} />}
                   <Text style={es.rowDetail}>
                     {item.time.toFixed(2)}s · {pts}pts · A{item.hits.A} C{item.hits.C} D{item.hits.D} M{item.hits.NSM}
                   </Text>
