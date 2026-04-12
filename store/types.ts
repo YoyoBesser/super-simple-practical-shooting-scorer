@@ -25,6 +25,7 @@ export type Stage = {
   shotsPerTarget: number
   shotsPerTargetList?: number[]   // per-target overrides; length === numTargets when set
   scores: ShooterScore[]
+  lastEdit?: number               // UTC ms timestamp; set on every mutation
 }
 
 /** Returns shot count for target at index i, honouring per-target list if present. */

@@ -38,7 +38,8 @@ function uuid(): string {
 
 /**
  * Merge two lists of stages. Stages from both sources are unioned by ID.
- * For matching stages, scores are unioned by ID (local wins on conflict).
+ * For matching stages, the one with the newer lastEdit wins for metadata and
+ * score conflicts; unique scores from the older side are still added.
  * This lets multiple scorers work simultaneously and sync without losing data.
  */
 function mergeStages(local: Stage[], cloud: Stage[]): Stage[] {
@@ -48,14 +49,14 @@ function mergeStages(local: Stage[], cloud: Stage[]): Stage[] {
     if (!localStage) {
       merged.set(cloudStage.id, cloudStage)
     } else {
-      const scoreMap = new Map(localStage.scores.map((sc) => [sc.id, sc]))
-      for (const cloudScore of cloudStage.scores) {
-        if (!scoreMap.has(cloudScore.id)) {
-          scoreMap.set(cloudScore.id, cloudScore)
-        }
-        // same ID: keep local version (local is authoritative)
+      // Newer stage wins; its scores take priority for same-ID conflicts
+      const winner = (cloudStage.lastEdit ?? 0) > (localStage.lastEdit ?? 0) ? cloudStage : localStage
+      const loser  = winner === localStage ? cloudStage : localStage
+      const scoreMap = new Map(winner.scores.map((sc) => [sc.id, sc]))
+      for (const sc of loser.scores) {
+        if (!scoreMap.has(sc.id)) scoreMap.set(sc.id, sc)
       }
-      merged.set(cloudStage.id, { ...localStage, scores: Array.from(scoreMap.values()) })
+      merged.set(cloudStage.id, { ...winner, scores: Array.from(scoreMap.values()) })
     }
   }
   return Array.from(merged.values())
@@ -78,7 +79,7 @@ export const useStore = create<State>()(
       addStage: (name, numTargets, shotsPerTarget, shotsPerTargetList) => {
         const id = uuid()
         set((s) => ({
-          stages: [...s.stages, { id, name, numTargets, shotsPerTarget, shotsPerTargetList, scores: [] }],
+          stages: [...s.stages, { id, name, numTargets, shotsPerTarget, shotsPerTargetList, scores: [], lastEdit: Date.now() }],
         }))
         return id
       },
@@ -90,7 +91,7 @@ export const useStore = create<State>()(
         set((s) => ({
           stages: s.stages.map((st) =>
             st.id === stageId
-              ? { ...st, scores: [...st.scores, { ...score, id: uuid() }] }
+              ? { ...st, lastEdit: Date.now(), scores: [...st.scores, { ...score, id: uuid() }] }
               : st
           ),
         })),
@@ -99,7 +100,7 @@ export const useStore = create<State>()(
         set((s) => ({
           stages: s.stages.map((st) =>
             st.id === stageId
-              ? { ...st, scores: st.scores.filter((sc) => sc.id !== scoreId) }
+              ? { ...st, lastEdit: Date.now(), scores: st.scores.filter((sc) => sc.id !== scoreId) }
               : st
           ),
         })),
@@ -110,6 +111,7 @@ export const useStore = create<State>()(
             st.id === stageId
               ? {
                   ...st,
+                  lastEdit: Date.now(),
                   scores: st.scores.map((sc) =>
                     sc.id === scoreId ? { ...score, id: scoreId } : sc
                   ),
