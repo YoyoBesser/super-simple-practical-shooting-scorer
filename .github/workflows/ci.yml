@@ -1,0 +1,26 @@
+# Same `dagger check` as the local gate: docs/ci.md
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dagger-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "v1.0.1" # = local Dagger CLI. latest: https://github.com/dagger/dagger/releases (checked 2026-12-31)
+          check: "**"
