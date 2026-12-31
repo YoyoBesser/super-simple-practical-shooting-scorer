@@ -23,27 +23,27 @@
   },
   "homepage": "https://github.com/YoyoBesser/super-simple-practical-shooting-scorer#readme",
   "dependencies": {
-    "@expo/metro-runtime": "~55.0.9",
-    "@react-native-async-storage/async-storage": "^2.2.0",
-    "expo": "^55.0.12",
+    "@expo/metro-runtime": "~58.0.19",
+    "@react-native-async-storage/async-storage": "^3.2.1",
+    "expo": "^58.1.5",
     "expo-constants": "^55.0.12",
-    "expo-linking": "^55.0.11",
-    "expo-router": "^55.0.11",
-    "expo-sharing": "~55.0.17",
-    "expo-status-bar": "^55.0.5",
-    "expo-system-ui": "^55.0.14",
-    "html-to-image": "^1.11.13",
-    "react": "^19.2.4",
-    "react-native": "^0.85.0",
-    "react-native-safe-area-context": "^5.7.0",
+    "expo-linking": "^58.0.18",
+    "expo-router": "^58.1.2",
+    "expo-sharing": "~58.0.25",
+    "expo-status-bar": "^58.0.6",
+    "expo-system-ui": "^58.0.7",
+    "html-to-image": "^2.3.66",
+    "react": "^19.3.1",
+    "react-native": "^0.89.1",
+    "react-native-safe-area-context": "^5.11.1",
     "react-native-screens": "^4.24.0",
-    "react-native-view-shot": "4.0.3",
-    "react-native-web": "^0.21.0",
-    "zustand": "^5.0.12"
+    "react-native-view-shot": "6.4.1",
+    "react-native-web": "^0.22.0",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@types/react": "^19.2.14",
-    "@types/react-native": "^0.72.8",
-    "typescript": "^5.9.3"
+    "@types/react": "^19.3.4",
+    "@types/react-native": "^0.73.0",
+    "typescript": "^7.1.2"
   }
 }
