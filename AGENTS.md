@@ -3,7 +3,7 @@
 Practical shooting scorer for IPSC/USPSA-style stages: define stages, enter shooter time + hits (A/C/D/Miss), see ranked leaderboards per category (Open/Standard/Production), export PNG. Expo (React Native + web), deployed to GitHub Pages.
 
 Follows [yoyo-repo-conventions](https://github.com/YoyoBesser/yoyo-repo-conventions)
-(skills `repo-layout`, `repo-tooling`, `repo-ci`, `repo-docs`). Rules below are
+(skills `repo-layout`, `repo-tooling`, `repo-ci`, `repo-docs`, `repo-prs`). Rules below are
 specific to this repo and win on conflict.
 
 ## Commands
@@ -16,14 +16,15 @@ npm run ios         # iOS dev
 npm run build:web   # Export static web build to dist/
 ```
 
-No test or lint commands yet.
+No test or lint commands yet. Gate: `dagger check` at the repo root ([docs/ci.md](docs/ci.md)), Docker running.
 
 ## Layout
 
 - `store/`: Zustand store + all scoring logic (`store/types.ts`).
 - `app/`: Expo Router screens.
 - `utils/`: platform splits, Google Drive sync.
-- `docs/`: [architecture.md](docs/architecture.md), [changelog/](docs/changelog/README.md).
+- `.dagger/modules/ci/`: Dagger checks.
+- `docs/`: [architecture.md](docs/architecture.md), [ci.md](docs/ci.md), [changelog/](docs/changelog/README.md).
 
 ## Rules
 

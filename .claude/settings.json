@@ -1,8 +1,14 @@
 {
   "extraKnownMarketplaces": {
     "yoyo-repo-conventions": {
-      "source": { "source": "github", "repo": "YoyoBesser/yoyo-repo-conventions" }
+      "source": {
+        "source": "github",
+        "repo": "YoyoBesser/yoyo-repo-conventions",
+        "ref": "v0.2.0"
+      }
     }
   },
-  "enabledPlugins": { "yoyo-repo-conventions@yoyo-repo-conventions": true }
+  "enabledPlugins": {
+    "yoyo-repo-conventions@yoyo-repo-conventions": true
+  }
 }
